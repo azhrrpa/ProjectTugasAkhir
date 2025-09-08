@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h4 class="mb-0">Order #{{ o.id }} — Insight</h4>
+  <div class="d-flex gap-2">
+    <a class="btn btn-light btn-sm" href="{{ url_for('orders_list') }}">
+      ← Kembali
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('orders_edit', oid=o.id) }}">
+      Edit
+    </a>
+    <form action="{{ url_for('orders_predict', oid=o.id) }}" method="post" class="d-inline">
+      <button class="btn btn-primary btn-sm" type="submit">
+        Refresh Prediksi
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- KOLOM KIRI: DETAIL ORDER -->
+  <div class="col-md-6">
+    <div class="card p-3">
+      <h6 class="mb-3">Detail Order</h6>
+
+      <dl class="row small mb-0">
+        <dt class="col-5">Branch</dt>
+        <dd class="col-7">{{ o.branch_label or '-' }}</dd>
+
+        <dt class="col-5">Shipping Line</dt>
+        <dd class="col-7">{{ o.shipping_line or '-' }}</dd>
+
+        <dt class="col-5">POL → POD</dt>
+        <dd class="col-7">{{ o.pol or '-' }} → {{ o.pod or '-' }}</dd>
+
+        <dt class="col-5">Container</dt>
+        <dd class="col-7">{{ o.container_type_label or '-' }}</dd>
+
+        <dt class="col-5">Payment</dt>
+        <dd class="col-7">{{ o.payment_method_label or '-' }}</dd>
+
+        <dt class="col-5">Category</dt>
+        <dd class="col-7">{{ o.order_category_label or o.order_category or '-' }}</dd>
+
+        <dt class="col-5">Order Date</dt>
+        <dd class="col-7">
+          {% if o.order_date %}{{ o.order_date.strftime("%Y-%m-%d") }}{% else %}-{% endif %}
+        </dd>
+
+        <dt class="col-5">Plan Date</dt>
+        <dd class="col-7">
+          {% if o.plan_date %}{{ o.plan_date.strftime("%Y-%m-%d") }}{% else %}-{% endif %}
+        </dd>
+
+        <dt class="col-5">Lead Time (days)</dt>
+        <dd class="col-7">{{ o.lead_time_days if o.lead_time_days is not none else '-' }}</dd>
+
+        <dt class="col-5">Risk Label</dt>
+        <dd class="col-7">
+          {% if risk_label %}
+            <span class="badge
+              {% if risk_label == 'Low' %} bg-success
+              {% elif risk_label == 'Medium' %} bg-warning text-dark
+              {% elif risk_label == 'High' %} bg-danger
+              {% else %} bg-secondary
+              {% endif %}">
+              {{ risk_label }}
+            </span>
+          {% else %}-{% endif %}
+        </dd>
+
+        <dt class="col-5">Delay Probability</dt>
+        <dd class="col-7">
+          {% if o.delay_proba is not none %}{{ (o.delay_proba*100)|round(1) }}%{% else %}-{% endif %}
+        </dd>
+
+        {% if o.delay_days_est is not none %}
+        <dt class="col-5">Est. Delay (days)</dt>
+        <dd class="col-7">{{ '%.1f'|format(o.delay_days_est) }}</dd>
+        {% endif %}
+      </dl>
+
+      {% if season_label and season_label != 'Normal' and season_label != 'Normal season' and season_label != 'Unknown' %}
+        <div class="alert alert-info mt-3 mb-0 small">
+          Musim dominan untuk tanggal order ini: <b>{{ season_label }}</b>.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- KOLOM KANAN: ALASAN + REKOMENDASI -->
+  <div class="col-md-6">
+
+    <!-- Box ringkasan status -->
+    <div class="card p-3 mb-2">
+      <div class="alert
+        {% if risk_label == 'Low' %} alert-success
+        {% elif risk_label == 'Medium' %} alert-warning
+        {% elif risk_label == 'High' %} alert-danger
+        {% else %} alert-secondary
+        {% endif %} mb-0">
+        {{ summary_msg }}
+      </div>
+    </div>
+
+    <div class="card p-3">
+      <h6 class="mb-2">
+        {% if risk_label == 'Low' %}
+          Faktor Pendukung Tepat Waktu
+        {% else %}
+          Alasan Kemungkinan Keterlambatan
+        {% endif %}
+      </h6>
+      {% if reasons and reasons|length %}
+        <ul class="mb-0">
+          {% for r in reasons %}
+            <li>{{ r }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="text-muted small">Tidak ada alasan spesifik dari histori.</div>
+      {% endif %}
+    </div>
+
+    <div class="card p-3 mt-2">
+      <h6 class="mb-2">Rekomendasi Mitigasi</h6>
+      {% if recs and recs|length %}
+        <ul class="mb-0">
+          {% for r in recs %}
+            <li>{{ r }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="text-muted small">Tidak ada rekomendasi khusus.</div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}

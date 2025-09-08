@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-4" style="max-width:720px">
+  <h3 class="mb-3">Import Orders (Admin)</h3>
+  <form method="post" enctype="multipart/form-data" class="card p-3 shadow-sm">
+    <div class="mb-3">
+      <label class="form-label">File Excel/CSV</label>
+      <input type="file" name="file" class="form-control" accept=".csv,.xlsx,.xls" required>
+      <div class="form-text">Kolom minimal: branch, shipping_line, origin, pol, pod, order_date, plan_date (boleh ada yang kosong).</div>
+    </div>
+    <button class="btn btn-primary">Import</button>
+    <a class="btn btn-outline-secondary ms-2" href="{{ url_for('orders_list') }}">Lihat Orders</a>
+  </form>
+</div>
+{% endblock %}

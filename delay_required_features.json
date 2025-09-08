@@ -1,0 +1,20 @@
+[
+  "order_category",
+  "shipper",
+  "payment_method",
+  "shipping_line",
+  "container_type",
+  "sales_code",
+  "sales_name",
+  "origin",
+  "pol",
+  "pod",
+  "port_of_loading",
+  "port_of_destination",
+  "branch",
+  "lead_time_days",
+  "order_year",
+  "order_month",
+  "order_dayofweek",
+  "order_ym"
+]

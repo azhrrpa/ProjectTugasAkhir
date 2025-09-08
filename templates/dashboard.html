@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+{% set title = "Interactive Dashboard" %}
+
+{% block page_actions %}
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('runs_list') }}">
+      <i class="bi bi-clock-history me-1"></i> Riwayat
+    </a>
+  </div>
+{% endblock %}
+
+{% block content %}
+<!-- Data dari server -->
+<script id="rows-data" type="application/json">{{ rows_json|safe }}</script>
+<div id="meta" data-thr="{{ thr|default(0.5) }}"></div>
+
+<div id="empty" class="alert alert-info d-none">
+  Belum ada data. Silakan upload file terlebih dahulu.
+</div>
+
+<style>
+  /* ===== One-page layout, slight scroll ===== */
+  html, body { height: 100%; }
+  /* sesuaikan offset header/topbar app-mu (170px default) */
+  .dash {
+    height: calc(100vh - 170px);
+    display: flex; flex-direction: column; gap: .5rem;
+    overflow: auto; /* scroll sedikit */
+    scroll-behavior: smooth;
+  }
+
+  /* KPI sticky di atas */
+  .kpi-wrap {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--bs-body-bg);
+    padding-top: .25rem; padding-bottom: .25rem;
+  }
+  .kpi-shadow { box-shadow: 0 2px 10px rgba(0,0,0,.04); border-radius: 14px; }
+
+  /* Grid chart bertingkat */
+  .section { display: grid; gap: .5rem; }
+  /* baris 3 kol (xl), 2 kol (md), 1 kol (xs) */
+  .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 1199.98px){ .grid-3{ grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 767.98px){ .grid-3, .grid-2{ grid-template-columns: 1fr; } }
+
+  /* Cards & canvas */
+  .card.kpi{ padding:.5rem !important; border-radius:12px; }
+  .card.kpi h6{ font-size:.9rem; margin-bottom:.25rem; }
+  .chart-card { display:flex; flex-direction:column; min-height:0; }
+  .chart-card .canvas-wrap{
+    position:relative; min-height: 220px; /* tinggi minimum biar nyaman */
+    /* bisa disetel 200–260 sesuai selera */
+  }
+  .chart-card canvas{
+    position:absolute; inset:0; width:100% !important; height:100% !important;
+  }
+  .small-muted{ color: var(--bs-secondary-color); }
+
+  /* badge seasonal rapat */
+  #seasonal-mix .badge{ white-space:nowrap; }
+</style>
+
+<p class="text-muted small mb-2">Loaded rows: <span id="loaded-n">0</span></p>
+
+<div class="dash">
+  <!-- KPI (sticky) -->
+  <div class="kpi-wrap">
+    <div class="kpi-shadow p-1">
+      <div class="row g-2">
+        <div class="col-6 col-lg-3">
+          <div class="card kpi"><div class="p-2">
+            <div class="text-secondary small">Total Orders</div>
+            <div class="fs-4 fw-semibold" id="kpi-total">0</div>
+          </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="card kpi"><div class="p-2">
+            <div class="text-secondary small">High-Risk (n)</div>
+            <div class="fs-4 fw-semibold" id="kpi-highn">0</div>
+          </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="card kpi"><div class="p-2">
+            <div class="text-secondary small">High-Risk (%)</div>
+            <div class="fs-4 fw-semibold" id="kpi-highpct">0%</div>
+          </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="card kpi"><div class="p-2">
+            <div class="text-secondary small">Avg Est. Days (Delayed)</div>
+            <div class="fs-4 fw-semibold" id="avgEst">-</div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 1: 3 chart ringkasan -->
+  <div class="section grid-3">
+    <div class="card kpi chart-card">
+      <div class="p-2 pb-0"><h6>High-Risk by Branch</h6></div>
+      <div class="canvas-wrap"><canvas id="chartRiskBranch"></canvas></div>
+    </div>
+    <div class="card kpi chart-card">
+      <div class="p-2 pb-0"><h6>Risk Mix by Month</h6></div>
+      <div class="canvas-wrap"><canvas id="chartRiskMixMonth"></canvas></div>
+    </div>
+    <div class="card kpi chart-card">
+      <div class="p-2 pb-0"><h6>Delay Rate by Month</h6></div>
+      <div class="canvas-wrap"><canvas id="chartDelayMonth"></canvas></div>
+      <div id="monthly-insight" class="small small-muted p-2 pt-1"></div>
+    </div>
+  </div>
+
+  <!-- Row 2: Distribusi -->
+  <div class="section grid-2">
+    <div class="card kpi chart-card">
+      <div class="p-2 pb-0"><h6>Histogram Delay Probability</h6></div>
+      <div class="canvas-wrap"><canvas id="chartHist"></canvas></div>
+    </div>
+    <div class="card kpi chart-card">
+      <div class="p-2 pb-0 d-flex align-items-center justify-content-between">
+        <h6 class="mb-0">Histogram Estimated Delay Days (Delayed Only)</h6>
+        <small id="histEstInfo" class="small-muted"></small>
+      </div>
+      <div class="canvas-wrap"><canvas id="histEstDays"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 3: Seasonal -->
+  <div class="section" style="grid-template-columns: 1fr;">
+    <div class="card kpi">
+      <div class="p-2 pb-0"><h6>Seasonal Mix (Top 5)</h6></div>
+      <div class="p-2" id="seasonal-mix"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  // --- Ambil data awal dari server (rows_json) ---
+  let ALL = [];
+  try {
+    ALL = JSON.parse(document.getElementById('rows-data')?.textContent || '[]');
+  } catch (e) { ALL = []; }
+
+  const metaEl = document.getElementById('meta');
+  const THR0 = Number(metaEl?.dataset?.thr || 0.5) || 0.5;
+  const TOKEN = "{{ token }}";
+
+  // Helper
+  const n = (x)=> (x==null || x==='') ? 0 : Number(x);
+  const isHigh = (r,thr)=> {
+    if (r.delay_proba!=null && r.delay_proba!=='') return Number(r.delay_proba) >= thr;
+    return n(r.is_delayed_pred)===1;
+  };
+
+  // Manage Chart.js instances
+  const CHARTS = {};
+  function mk(el, cfg, key){
+    if(!el) return null;
+    const id = key || el.id || Math.random().toString(36).slice(2);
+    if (CHARTS[id]) { try{ CHARTS[id].destroy(); }catch{} }
+    CHARTS[id] = new Chart(el, cfg);
+    return CHARTS[id];
+  }
+
+  function renderAllCharts(rows, thr) {
+    const ln = document.getElementById('loaded-n');
+    if (ln) ln.textContent = rows.length;
+
+    const empty = document.getElementById('empty');
+    if (empty) empty.classList.toggle('d-none', rows.length > 0);
+    if (!rows.length) return;
+
+    // ===== KPIs =====
+    const total = rows.length;
+    const highN = rows.filter(r=>isHigh(r,thr)).length;
+    const highPct = total ? (100*highN/total).toFixed(1) : "0.0";
+    document.getElementById('kpi-total').textContent = total;
+    document.getElementById('kpi-highn').textContent = highN;
+    document.getElementById('kpi-highpct').textContent = highPct + "%";
+
+    // Avg Est. Days (Delayed Only)
+    const ests = rows
+      .filter(r => isHigh(r, thr) && r.estimated_delay_days != null && r.estimated_delay_days !== '')
+      .map(r => Number(r.estimated_delay_days))
+      .filter(x => isFinite(x) && x >= 0);
+    const avg = ests.length ? (ests.reduce((a,b)=>a+b,0) / ests.length) : NaN;
+    document.getElementById('avgEst').textContent = isFinite(avg) ? avg.toFixed(1) : "-";
+
+    // ===== High-Risk by Branch =====
+    const byB = {};
+    rows.forEach(r=>{
+      const k=r.branch||"N/A";
+      (byB[k]??={o:0,h:0}).o++;
+      byB[k].h+=isHigh(r,thr)?1:0;
+    });
+    const arrB = Object.entries(byB)
+      .map(([k,v])=>({k,pct:v.o?100*v.h/v.o:0,o:v.o}))
+      .sort((a,b)=> (b.pct-a.pct)||(b.o-a.o))
+      .slice(0,10);
+    mk(document.getElementById('chartRiskBranch'),{
+      type:'bar',
+      data:{labels:arrB.map(x=>x.k),datasets:[{data:arrB.map(x=>x.pct)}]},
+      options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100,ticks:{callback:v=>v+'%'}}}}
+    }, 'chartRiskBranch');
+
+    // ===== Risk Mix by Month (12 terakhir) =====
+    const mix = {};
+    rows.forEach(r=>{
+      const y=n(r.order_year), m=n(r.order_month);
+      if(!y||!m) return;
+      const ym=y+'-'+String(m).padStart(2,'0');
+      (mix[ym]??={high:0,low:0});
+      isHigh(r,thr)?mix[ym].high++:mix[ym].low++;
+    });
+    const labelsYM = Object.keys(mix).sort().slice(-12);
+    mk(document.getElementById('chartRiskMixMonth'),{
+      type:'line',
+      data:{
+        labels: labelsYM,
+        datasets:[
+          {label:'High', data:labelsYM.map(k=>mix[k].high), fill:true, tension:.3, pointRadius:2},
+          {label:'Low',  data:labelsYM.map(k=>mix[k].low),  fill:true, tension:.3, pointRadius:2}
+        ]
+      },
+      options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true}}}
+    }, 'chartRiskMixMonth');
+
+    // ===== Delay Rate by Month + Insight =====
+    const byYM2 = {};
+    rows.forEach(r => {
+      const y = n(r.order_year), m = n(r.order_month);
+      if (!y || !m) return;
+      const ym = y + "-" + String(m).padStart(2, '0');
+      const high = isHigh(r, thr) ? 1 : 0;
+      if (!byYM2[ym]) byYM2[ym] = { n: 0, h: 0 };
+      byYM2[ym].n++; byYM2[ym].h += high;
+    });
+    const arrYM = Object.entries(byYM2)
+      .map(([ym, v]) => ({ ym, pct: v.n ? (100 * v.h / v.n) : 0, n: v.n }))
+      .sort((a, b) => a.ym.localeCompare(b.ym))
+      .slice(-12);
+
+    if (arrYM.length) {
+      mk(document.getElementById('chartDelayMonth'), {
+        type: 'line',
+        data: {
+          labels: arrYM.map(x => x.ym),
+          datasets: [{ data: arrYM.map(x => x.pct), tension: 0.3, pointRadius: 3 }]
+        },
+        options: {
+          maintainAspectRatio:false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } } }
+        }
+      }, 'chartDelayMonth');
+      let max = arrYM[0], min = arrYM[0];
+      arrYM.forEach(x => { if (x.pct > max.pct) max = x; if (x.pct < min.pct) min = x; });
+      const el = document.getElementById("monthly-insight");
+      if (el) {
+        el.textContent =
+          `Tertinggi: ${max.ym} (${max.pct.toFixed(1)}%, n=${max.n}) • ` +
+          `Terendah: ${min.ym} (${min.pct.toFixed(1)}%, n=${min.n}).`;
+      }
+    }
+
+    // ===== Histogram Delay Probability =====
+    const probs = rows.map(r => {
+      if (r.delay_proba==null || r.delay_proba==='') return isHigh(r,thr)?1:0;
+      const p = Number(r.delay_proba);
+      return isFinite(p) ? Math.max(0, Math.min(1, p)) : 0;
+    });
+    const B=10, counts=new Array(B).fill(0);
+    probs.forEach(p => { const idx = Math.min(B - 1, Math.floor(p * B)); counts[idx]++; });
+    const labelsH = Array.from({ length: B }, (_, i) => (i/10).toFixed(1) + '–' + ((i+1)/10).toFixed(1));
+    mk(document.getElementById('chartHist'), {
+      type: 'bar',
+      data: { labels: labelsH, datasets: [{ data: counts }] },
+      options: { maintainAspectRatio:false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    }, 'chartHist');
+
+    // ===== Histogram Estimated Delay Days (delayed only) =====
+    const elHistEst = document.getElementById('histEstDays');
+    const info = document.getElementById('histEstInfo');
+    if (info) info.textContent = '';
+    if (ests.length === 0) {
+      if (info) info.textContent = 'Tidak ada kasus delayed / estimasi tidak tersedia';
+      if (CHARTS['histEstDays']) { try{ CHARTS['histEstDays'].destroy(); }catch{} }
+    } else {
+      const binsEst = Array(7).fill(0); // 0–5, 5–10, ..., 30+
+      ests.forEach(v => { const idx = Math.min(Math.floor(v / 5), 6); binsEst[idx]++; });
+      const labelsEst = ['0–5', '5–10', '10–15', '15–20', '20–25', '25–30', '30+'];
+      mk(elHistEst, {
+        type: 'bar',
+        data: { labels: labelsEst, datasets: [{ data: binsEst }] },
+        options: { maintainAspectRatio:false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      }, 'histEstDays');
+    }
+
+    // ===== Seasonal Mix (Top 5) =====
+    const bySeason = {};
+    rows.forEach(r => {
+      const s = (r.seasonal_context && String(r.seasonal_context).trim()) || "Normal season";
+      if (!bySeason[s]) bySeason[s] = { n: 0, high: 0 };
+      bySeason[s].n++; if (isHigh(r, thr)) bySeason[s].high++;
+    });
+    const topSeason = Object.entries(bySeason)
+      .map(([k,v]) => ({ name: k, n: v.n, high: v.high, pct: v.n ? 100*v.high/v.n : 0 }))
+      .sort((a,b) => (b.n - a.n))
+      .slice(0, 5);
+    const wrap = document.getElementById('seasonal-mix');
+    if (wrap) {
+      wrap.innerHTML = topSeason.length
+        ? topSeason.map(s =>
+            `<span class="badge text-bg-light me-1 mb-1">
+               ${s.name}: <b>${s.n}</b> orders • High ${s.pct.toFixed(1)}%
+             </span>`
+          ).join(' ')
+        : '<span class="small-muted">Tidak ada data seasonal_context pada batch ini.</span>';
+    }
+  }
+
+  // Render awal
+  renderAllCharts(ALL, THR0);
+
+  // Refresh dari API (opsional)
+  fetch(`/api/run/${TOKEN}/rows`)
+    .then(r => r.ok ? r.json() : null)
+    .then(j => {
+      if (!j || !Array.isArray(j.rows) || !j.rows.length) return;
+      ALL = j.rows;
+      renderAllCharts(ALL, THR0);
+    })
+    .catch(()=>{ /* tetap pakai initial */ });
+
+  // Resize semua chart saat window resize (biar canvas responsif)
+  window.addEventListener('resize', ()=>{
+    Object.values(CHARTS).forEach(ch=> { try{ ch.resize(); }catch{} });
+  });
+})();
+</script>
+{% endblock %}

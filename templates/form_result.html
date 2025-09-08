@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% set title = "Order Insight" %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- KIRI: Ringkasan Risiko & Rekomendasi -->
+  <div class="col-lg-5">
+    <div class="card p-4">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h5 class="mb-0">Hasil Prediksi</h5>
+        {% if risk_label %}
+          <span class="badge {% if risk_label=='High' %}bg-danger{% elif risk_label=='Low' %}bg-success{% else %}bg-secondary{% endif %}">
+            {{ risk_label }} Risk
+          </span>
+        {% endif %}
+      </div>
+
+      <!-- Delay Risk -->
+      <div class="mb-2">
+        <h6 class="mb-1">Delay Risk</h6>
+        {% if o.delay_proba is not none %}
+          <p class="mb-1">Probabilitas telat:
+            <b>{{ (o.delay_proba * 100) | round(1) }}%</b>
+          </p>
+          <p class="mb-2">Prediksi:
+            {% if o.is_delayed_pred == 1 %}
+              <span class="badge bg-danger">TELAT</span>
+            {% elif o.is_delayed_pred == 0 %}
+              <span class="badge bg-success">ON-TIME</span>
+            {% else %}
+              <span class="badge bg-secondary">N/A</span>
+            {% endif %}
+          </p>
+        {% else %}
+          <div class="alert alert-warning py-2">
+            Belum ada probabilitas pada rekaman ini. Klik <em>Predict</em> dari halaman Orders untuk menghasilkan prediksi.
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Estimasi Lama Telat (Regresi) -->
+      <div class="mb-3">
+        <h6 class="mb-1">Estimasi Lama Keterlambatan</h6>
+        {% if o.delay_days_est is not none %}
+          <p class="mb-0">
+            Estimasi: <b>{{ o.delay_days_est | round(1) }} hari</b>
+            {% if o.is_delayed_pred == 0 %}<span class="text-muted">(diset ke 0 jika on-time di batch CSV)</span>{% endif %}
+          </p>
+        {% else %}
+          <p class="text-muted mb-0">Tidak tersedia (model regresi belum aktif atau fitur tidak lengkap).</p>
+        {% endif %}
+      </div>
+
+      <!-- Alasan/FAKTA pendukung (berbasis historis & aturan ringan) -->
+      <div class="mb-3">
+        <h6 class="mb-1">Alasan & Sinyal Pendukung</h6>
+        {% if reasons and reasons|length %}
+          <ul class="mb-0">
+            {% for r in reasons %}<li>{{ r }}</li>{% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-muted mb-0">Tidak ada alasan khusus yang menonjol.</p>
+        {% endif %}
+      </div>
+
+      <!-- Rekomendasi Aksi -->
+      <div class="mb-2">
+        <h6 class="mb-1">Rekomendasi Aksi</h6>
+        <ul class="mb-0">
+          {% for r in recs %}<li>{{ r }}</li>{% endfor %}
+          {% if recs|length == 0 %}<li>Tidak ada rekomendasi khusus.</li>{% endif %}
+        </ul>
+      </div>
+
+      <div class="mt-3 d-flex gap-2">
+        <form action="{{ url_for('orders_predict', oid=o.id) }}" method="post">
+          <button class="btn btn-outline-secondary btn-sm" type="submit">
+            <i class="bi bi-cpu me-1"></i>Predict Ulang
+          </button>
+        </form>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('orders_list') }}">
+          <i class="bi bi-table me-1"></i>Daftar Orders
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- KANAN: Detail Input -->
+  <div class="col-lg-7">
+    <div class="card p-4">
+      <h5 class="mb-3">Detail Input</h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle mb-0">
+          <tbody>
+            <tr><th class="w-25">Branch</th><td>{{ o.branch or '-' }}</td></tr>
+            <tr><th>Shipping Line</th><td>{{ o.shipping_line or '-' }}</td></tr>
+            <tr><th>Sales Code</th><td>{{ o.sales_code or '-' }}</td></tr>
+            <tr><th>Origin</th><td>{{ o.origin or '-' }}</td></tr>
+            <tr><th>POL</th><td>{{ o.pol or '-' }}</td></tr>
+            <tr><th>POD</th><td>{{ o.pod or '-' }}</td></tr>
+            <tr><th>Container Type</th><td>{{ o.container_type_label or '-' }}</td></tr>
+            <tr><th>Payment Method</th><td>{{ o.payment_method_label or '-' }}</td></tr>
+            <tr><th>Order Category</th><td>{{ o.order_category_label or '-' }}</td></tr>
+            <tr><th>Order Date</th><td>{{ o.order_date or '-' }}</td></tr>
+            <tr><th>Plan Date</th><td>{{ o.plan_date or '-' }}</td></tr>
+            <tr><th>Lead Time (hari)</th><td>{{ o.lead_time_days if o.lead_time_days is not none else '-' }}</td></tr>
+            <tr><th>Order Year</th><td>{{ o.order_year or '-' }}</td></tr>
+            <tr><th>Order Month</th><td>{{ o.order_month or '-' }}</td></tr>
+            <tr><th>Order DOW</th><td>{{ o.order_dayofweek or '-' }}</td></tr>
+            <tr><th>Pred. Status</th>
+              <td>
+                {% if o.is_delayed_pred == 1 %}
+                  <span class="badge bg-danger">Delayed</span>
+                {% elif o.is_delayed_pred == 0 %}
+                  <span class="badge bg-success">On-time</span>
+                {% else %}
+                  <span class="badge bg-secondary">N/A</span>
+                {% endif %}
+              </td>
+            </tr>
+            <tr><th>Prob. Delay</th>
+              <td>
+                {% if o.delay_proba is not none %}
+                  {{ (o.delay_proba*100)|round(1) }}%
+                {% else %}-{% endif %}
+              </td>
+            </tr>
+            <tr><th>Est. Delay Days</th>
+              <td>
+                {% if o.delay_days_est is not none %}
+                  {{ o.delay_days_est|round(1) }}
+                {% else %}-{% endif %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-3">
+        <a class="btn btn-outline-primary btn-sm" href="{{ url_for('orders_edit', oid=o.id) }}">
+          <i class="bi bi-pencil-square me-1"></i>Edit Order
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('orders_list') }}">
+          <i class="bi bi-arrow-left me-1"></i>Kembali
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

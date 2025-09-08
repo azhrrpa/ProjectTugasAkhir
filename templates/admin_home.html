@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-3">
+
+  <style>
+    :root{ --header-offset: 170px; }
+    .admin-dash{ height:calc(100vh - var(--header-offset)); display:flex; flex-direction:column; gap:.5rem; overflow:hidden; }
+    .page-title{ display:flex; align-items:center; gap:.75rem; }
+    .page-title h5{ margin:0; font-weight:600; }
+    .shadow-soft{ box-shadow:0 6px 18px rgba(0,0,0,.04); border-radius:.7rem; }
+
+    .kpi-card .card-body{ padding:.6rem .8rem; }
+    .kpi-card .label{ font-size:.78rem; color:var(--bs-secondary-color); }
+    .kpi-card .value{ font-size:1.3rem; font-weight:700; line-height:1.2; }
+
+    .toolbar{ display:flex; align-items:end; gap:.5rem; flex-wrap:wrap; }
+    .toolbar .form-control, .toolbar .btn{ height:32px; padding:.2rem .5rem; }
+    .btn-group-sm>.btn{ padding:.15rem .5rem; }
+    .qrange.btn.active{ pointer-events:none; }
+
+    .grid-charts{ display:grid; gap:.5rem; grid-template-columns:2fr 1fr 1fr; min-height:0; }
+    @media (max-width:1199.98px){ .grid-charts{ grid-template-columns:1fr 1fr; grid-auto-rows:1fr; } }
+    @media (max-width:767.98px){ .grid-charts{ grid-template-columns:1fr; } }
+
+    .chart-card .card-body{ display:flex; flex-direction:column; gap:.25rem; padding:.7rem; }
+    .chart-title{ font-size:.9rem; font-weight:600; margin:0; }
+    .chart-sub{ font-size:.75rem; color:var(--bs-secondary-color); }
+    .chart-area{ position:relative; width:100%; height:150px; }
+    @media (min-width:1200px){ .chart-area{ height:180px; } }
+    .chart-area canvas{ position:absolute; inset:0; width:100% !important; height:100% !important; }
+
+    .details{ flex:1 1 auto; min-height:0; }
+    .accordion-button{ padding:.4rem .8rem; font-size:.9rem; }
+    .accordion-body{ padding:.5rem .75rem; }
+    .table-sm th, .table-sm td{ padding:.25rem .5rem; font-size:.85rem; }
+    .table-wrap{ max-height:160px; overflow:auto; }
+
+    .w-140{ width:140px; }
+    @media (max-width:575.98px){ .w-140{ width:120px; } }
+  </style>
+
+  <div class="admin-dash">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center page-title">
+      <h5>Admin Overview</h5>
+      <form method="post" action="{{ url_for('purge_outputs') }}" class="d-flex gap-2"
+            onsubmit="return confirm('Hapus outputs lama sesuai window hari yang diisi?');">
+        {% if csrf_token %}{{ csrf_token() }}{% endif %}
+        <input class="form-control form-control-sm w-140" name="keep_days" type="number" min="1" value="14" aria-label="Keep days">
+        <button class="btn btn-sm btn-outline-danger" type="submit">Purge</button>
+      </form>
+    </div>
+
+    <!-- Totals + Toolbar + Window KPIs -->
+    <div class="card shadow-soft">
+      <div class="card-body py-2">
+        <div class="row g-2 align-items-center">
+          <!-- Totals -->
+          <div class="col-4">
+            <div class="card kpi-card shadow-none border-0">
+              <div class="card-body">
+                <div class="label">Users</div><div class="value" aria-live="polite">{{ totals.users }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="card kpi-card shadow-none border-0">
+              <div class="card-body">
+                <div class="label">Prediction Runs</div><div class="value" aria-live="polite">{{ totals.runs }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="card kpi-card shadow-none border-0">
+              <div class="card-body">
+                <div class="label">Orders</div><div class="value" aria-live="polite">{{ totals.orders }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Toolbar + window KPIs -->
+          <div class="col-12 d-flex flex-wrap justify-content-between align-items-center">
+            <div class="toolbar">
+              <span class="text-muted small">Date range</span>
+              <input type="date" id="from" class="form-control form-control-sm w-140" aria-label="From date">
+              <span class="text-muted">–</span>
+              <input type="date" id="to" class="form-control form-control-sm w-140" aria-label="To date">
+              <button id="applyRange" class="btn btn-sm btn-outline-primary" type="button">Apply</button>
+              <div class="btn-group btn-group-sm ms-1" role="group" aria-label="Quick ranges">
+                <button type="button" class="btn btn-outline-secondary qrange" data-days="7">7d</button>
+                <button type="button" class="btn btn-outline-secondary qrange" data-days="30">30d</button>
+                <button type="button" class="btn btn-outline-secondary qrange" data-days="90">90d</button>
+                <button type="button" class="btn btn-outline-secondary qrange" data-days="0">All</button>
+              </div>
+            </div>
+
+            <div class="d-flex gap-2">
+              <div class="card kpi-card shadow-none border">
+                <div class="card-body">
+                  <div class="label">Runs (window)</div>
+                  <div id="kpi-runs-win" class="value" aria-live="polite">0</div>
+                </div>
+              </div>
+              <div class="card kpi-card shadow-none border">
+                <div class="card-body">
+                  <div class="label">Delay Rate (window)</div>
+                  <div id="kpi-delay-rate" class="value" aria-live="polite">0%</div>
+                </div>
+              </div>
+              <div class="card kpi-card shadow-none border">
+                <div class="card-body">
+                  <div class="label">Avg Rows / Run</div>
+                  <div id="kpi-avg-rows" class="value" aria-live="polite">0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div><!-- /row -->
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="grid-charts">
+      <div class="card shadow-soft chart-card">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <p class="chart-title">Runs per Day</p>
+            <small class="chart-sub" id="runsPerDayHint"></small>
+          </div>
+          <div class="chart-area"><canvas id="cRunsPerDay" aria-label="Runs per day"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card shadow-soft chart-card">
+        <div class="card-body">
+          <p class="chart-title">Delay Share</p>
+          <div class="chart-area"><canvas id="cDelayShare" aria-label="Delay share"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card shadow-soft chart-card">
+        <div class="card-body">
+          <p class="chart-title">Rows / Run (hist)</p>
+          <div class="chart-area"><canvas id="cRowsHist" aria-label="Rows per run histogram"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Details -->
+    <div class="details">
+      <div class="accordion" id="accDetails">
+        <div class="accordion-item">
+          <h2 class="accordion-header" id="hRuns">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#cRuns" aria-expanded="false" aria-controls="cRuns">
+              Latest Runs
+            </button>
+          </h2>
+          <div id="cRuns" class="accordion-collapse collapse" data-bs-parent="#accDetails">
+            <div class="accordion-body">
+              <div class="table-wrap">
+                <table class="table table-sm align-middle">
+                  <thead class="table-light">
+                    <tr><th>ID</th><th>User</th><th>Waktu</th><th>Rows</th><th>Delay</th><th>Aksi</th></tr>
+                  </thead>
+                  <tbody>
+                  {% for r in runs %}
+                    {% set csv_token = r.csv_path and r.csv_path.split('predictions_')[-1].split('.csv')[0] %}
+                    {% set pdf_token = r.pdf_path and r.pdf_path.split('report_')[-1].split('.pdf')[0] %}
+                    <tr>
+                      <td>{{ r.id }}</td>
+                      <td>{{ (r.user and r.user.email) or "-" }}</td>
+                      <td>{{ r.created_at.strftime("%Y-%m-%d %H:%M") if r.created_at else '-' }}</td>
+                      <td>{{ r.n_rows or "-" }}</td>
+                      <td>{{ "ON" if r.did_delay else "OFF" }}</td>
+                      <td class="text-nowrap">
+                        {% if csv_token %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('download_csv', token=csv_token) }}">CSV</a>{% endif %}
+                        {% if pdf_token %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('download_pdf', token=pdf_token) }}">PDF</a>{% endif %}
+                        {% if csv_token %}<a class="btn btn-sm btn-primary" href="{{ url_for('dashboard', token=csv_token) }}">Dashboard</a>{% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div><!-- /item -->
+
+        <div class="accordion-item">
+          <h2 class="accordion-header" id="hUsers">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#cUsers" aria-expanded="false" aria-controls="cUsers">
+              Latest Users
+            </button>
+          </h2>
+          <div id="cUsers" class="accordion-collapse collapse" data-bs-parent="#accDetails">
+            <div class="accordion-body">
+              <ul class="list-group">
+                {% for u in users %}
+                  <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>{{ u.name }} – <code>{{ u.email }}</code></span>
+                    <span class="badge bg-secondary text-uppercase">{{ u.role }}</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div><!-- /item -->
+      </div>
+    </div>
+  </div><!-- /admin-dash -->
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% set JR = [] %}
+{% for r in runs %}
+  {% set _ = JR.append({
+    'id': r.id,
+    'dt': (r.created_at.strftime('%Y-%m-%dT%H:%M:%S') if r.created_at else None),
+    'n_rows': r.n_rows or 0,
+    'did_delay': True if r.did_delay else False,
+  }) %}
+{% endfor %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+  const RUNS = {{ JR | tojson | safe }};
+  const $from = document.getElementById('from');
+  const $to   = document.getElementById('to');
+  const $apply= document.getElementById('applyRange');
+  const fmtISO = d => d.toISOString().slice(0,10);
+  const sum = a => a.reduce((x,y)=> x+y, 0);
+
+  // Quick range
+  function setQuickActive(days){
+    document.querySelectorAll('.qrange').forEach(b=>{
+      b.classList.toggle('active', Number(b.dataset.days)===days);
+    });
+  }
+  function setRangeDays(days){
+    if(days===0){
+      $from.value=''; $to.value=''; setQuickActive(0); scheduleRender(); return;
+    }
+    const to = new Date();
+    const from = new Date(to);
+    from.setDate(to.getDate()-days+1);
+    $from.value = fmtISO(from);
+    $to.value   = fmtISO(to);
+    setQuickActive(days);
+    scheduleRender();
+  }
+  document.querySelectorAll('.qrange').forEach(b=> b.addEventListener('click', ()=> setRangeDays(Number(b.dataset.days))));
+
+  // Debounce
+  let _t;
+  function scheduleRender(){ clearTimeout(_t); _t = setTimeout(render, 150); }
+
+  $apply.addEventListener('click', (e)=>{ e.preventDefault(); setQuickActive(-1); scheduleRender(); });
+  [$from,$to].forEach(inp=>{
+    inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); setQuickActive(-1); scheduleRender(); }});
+    inp.addEventListener('change', ()=>{ setQuickActive(-1); scheduleRender(); });
+  });
+
+  // Charts
+  let c1,c2,c3;
+  const mk = (ref, el, cfg)=>{ if(ref&&ref.destroy) ref.destroy(); return new Chart(el, cfg); };
+  const baseOpts = {
+    responsive:true, maintainAspectRatio:false,
+    layout:{padding:{top:4,right:6,bottom:4,left:6}},
+    plugins:{ legend:{display:false}, tooltip:{mode:'index', intersect:false} },
+    scales:{
+      x:{ ticks:{ maxRotation:0, autoSkip:true, font:{ size:10 } } },
+      y:{ beginAtZero:true, ticks:{ precision:0, font:{ size:10 } }, grid:{ display:true } }
+    },
+    elements:{ point:{ radius:2 }, line:{ borderWidth:2 } }
+  };
+
+  function filterByRange(rows){
+    const f = $from.value ? new Date($from.value+'T00:00:00') : null;
+    const t = $to.value   ? new Date($to.value  +'T23:59:59') : null;
+    return rows.filter(r=>{
+      if(!r.dt) return false;
+      const d = new Date(r.dt);
+      if(f && d < f) return false;
+      if(t && d > t) return false;
+      return true;
+    });
+  }
+
+  function showEmpty(area, msg){
+    area.innerHTML = `<div class="d-flex h-100 w-100 align-items-center justify-content-center text-muted small">${msg}</div>`;
+  }
+
+  function render(){
+    const rows = filterByRange(RUNS);
+    const total = rows.length;
+    const delayRate = total ? (rows.filter(r=>r.did_delay).length*100/total) : 0;
+    const avgRows = total ? (sum(rows.map(r=>r.n_rows))/total) : 0;
+
+    document.getElementById('kpi-runs-win').textContent  = total;
+    document.getElementById('kpi-delay-rate').textContent= delayRate.toFixed(1)+'%';
+    document.getElementById('kpi-avg-rows').textContent  = Math.round(avgRows).toLocaleString('id-ID');
+
+    // Prepare chart areas & empty state
+    const area1 = document.getElementById('cRunsPerDay').parentElement;
+    const area2 = document.getElementById('cDelayShare').parentElement;
+    const area3 = document.getElementById('cRowsHist').parentElement;
+
+    if(!rows.length){
+      if(c1) c1.destroy(); if(c2) c2.destroy(); if(c3) c3.destroy();
+      showEmpty(area1, "Tidak ada data pada rentang ini.");
+      showEmpty(area2, "Tidak ada data pada rentang ini.");
+      showEmpty(area3, "Tidak ada data pada rentang ini.");
+      document.getElementById('runsPerDayHint').textContent = '';
+      return;
+    } else {
+      area1.innerHTML = '<canvas id="cRunsPerDay" aria-label="Runs per day"></canvas>';
+      area2.innerHTML = '<canvas id="cDelayShare" aria-label="Delay share"></canvas>';
+      area3.innerHTML = '<canvas id="cRowsHist" aria-label="Rows per run histogram"></canvas>';
+    }
+
+    // Runs per day
+    const byDay = {};
+    rows.forEach(r=>{ const d = r.dt ? r.dt.slice(0,10) : null; if(d) byDay[d]=(byDay[d]||0)+1; });
+    const labels = Object.keys(byDay).sort();
+    const data   = labels.map(k=> byDay[k]);
+    const hint = document.getElementById('runsPerDayHint');
+    hint.textContent = labels.length ? `${labels[0]} → ${labels[labels.length-1]}` : '';
+
+    c1 = mk(c1, document.getElementById('cRunsPerDay'), {
+      type:'line',
+      data:{ labels, datasets:[{ label:'Runs', data, tension:.25, pointRadius:2 }] },
+      options: baseOpts
+    });
+
+    // Delay share (doughnut)
+    const nDelay = rows.filter(r=>r.did_delay).length;
+    const nOk    = total - nDelay;
+    c2 = mk(c2, document.getElementById('cDelayShare'), {
+      type:'doughnut',
+      data:{ labels:['Delay ON','Delay OFF'], datasets:[{ data:[nDelay,nOk] }] },
+      options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, cutout:'65%' }
+    });
+
+    // Rows / run histogram
+    const vals = rows.map(r=>Number(r.n_rows)).filter(Number.isFinite);
+    const mn = vals.length ? Math.min(...vals) : 0;
+    const mx = vals.length ? Math.max(...vals) : 10;
+    const bins = 6, w = Math.max(1, Math.ceil((mx - mn + 1)/bins));
+    const hist = new Array(bins).fill(0);
+    vals.forEach(v=>{ let i=Math.floor((v-mn)/w); if(i>=bins)i=bins-1; if(i<0)i=0; hist[i]++; });
+    const hlabels = hist.map((_,i)=>{ const a=mn+i*w, b=a+w-1; return `${a.toLocaleString('id-ID')}–${b.toLocaleString('id-ID')}`; });
+
+    c3 = mk(c3, document.getElementById('cRowsHist'), {
+      type:'bar',
+      data:{ labels:hlabels, datasets:[{ data:hist }] },
+      options: baseOpts
+    });
+  }
+
+  // Init
+  if (RUNS && RUNS.length){ setRangeDays(7); } else { setRangeDays(0); }
+})();
+</script>
+{% endblock %}

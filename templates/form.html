@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card p-4">
+      <h4 class="mb-3">Form Prediksi Satu Order</h4>
+      <form action="{{ url_for('form_one') }}" method="post" autocomplete="off">
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label">Order Date (YYYY-MM-DD)</label>
+            <input class="form-control" type="date" name="order_date" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Plan Date (opsional)</label>
+            <input class="form-control" type="date" name="plan_date">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Branch</label>
+            <input class="form-control" name="branch" placeholder="46-RPT SEMARANG">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Shipping Line</label>
+            <input class="form-control" name="shipping_line" placeholder="TANTO">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Sales Code</label>
+            <input class="form-control" name="sales_code" placeholder="SUB17-29">
+          </div>
+
+          <!-- Order Category selalu EXPORT -->
+          <input type="hidden" name="order_category" value="EXPORT">
+
+          <div class="col-md-4">
+            <label class="form-label">Container Type</label>
+            <input class="form-control" name="container_type" placeholder="20 / 40">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">POL</label>
+            <input class="form-control" name="pol" placeholder="SUB12-205">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">POD</label>
+            <input class="form-control" name="pod" placeholder="SUB12-121">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Origin</label>
+            <input class="form-control" name="origin" placeholder="INDONESIA">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Payment Method</label>
+            <input class="form-control" name="payment_method" placeholder="TUNAI / TRANSFER">
+          </div>
+        </div>
+
+        <!-- Tombol submit -->
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" name="action" value="predict" class="btn btn-primary">
+            Predict
+          </button>
+          <button type="submit" name="action" value="save_predict" class="btn btn-success">
+            Predict & Save to Orders
+          </button>
+          <a href="{{ url_for('orders_list') }}" class="btn btn-light">Orders</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Panel info -->
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h5 class="mb-3">Info</h5>
+      <p>Isi yang kamu tahu saja. Fitur lain akan diimpute otomatis oleh model.</p>
+      <ul>
+        <li>Delay dihitung dari probabilitas & threshold default model.</li>
+        <li>Revenue adalah prediksi per order.</li>
+        <li>Rekomendasi aksi muncul jika risiko tinggi atau ada konteks spesifik (international, lead time pendek).</li>
+      </ul>
+      <p class="small text-muted mt-2">
+        Catatan: Semua order category otomatis <b>EXPORT</b>.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

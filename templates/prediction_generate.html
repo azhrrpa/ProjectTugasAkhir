@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Prediction — {{ token }}</h3>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="{{ url_for('dashboard', token=token) }}">Dashboard</a>
+      <a class="btn btn-primary" href="{{ url_for('download_csv', token=token) }}">Export CSV</a>
+      <a class="btn btn-outline-danger" href="{{ url_for('download_pdf', token=token) }}">PDF</a>
+    </div>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <table id="tbl" class="table table-sm table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Branch</th>
+            <th>Shipping Line</th>
+            <th>POL</th>
+            <th>POD</th>
+            <th>Delay Risk</th>
+            <th>Probability (%)</th>
+            <th>Est. Days</th>
+            <th>Year</th>
+            <th>Month</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<style>
+  .prob-wrap{position:relative; min-width:120px;}
+  .prob-bar{position:absolute; left:0; top:50%; transform:translateY(-50%);
+            height:60%; background:#e9ecef; width:100%; border-radius:6px;}
+  .prob-fill{height:100%; border-radius:6px;}
+  .prob-text{position:relative; z-index:1; font-variant-numeric: tabular-nums;}
+  .badge-high{background:#dc3545;}   /* danger */
+  .badge-low{ background:#198754;}   /* success */
+</style>
+
+<script>
+  // data dari server
+  const ROWS = {{ rows_json|safe }};
+
+  // ambang default dari meta (kalau ada) atau 0.5
+  const metaDiv = document.getElementById('meta');
+  const THR = metaDiv ? Number(metaDiv.dataset.thr || 0.5) : 0.5;
+
+  const n = v => (v==null || v==='') ? null : Number(v);
+  const isHigh = r => {
+    // pakai probability kalau ada; kalau tidak, fallback ke label
+    const p = n(r.delay_proba);
+    if (p!=null && isFinite(p)) return p >= THR;
+    return (n(r.is_delayed_pred) === 1);
+  };
+
+  const fmtPct = p => (p==null || !isFinite(p)) ? '-' : (p*100).toFixed(1) + '%';
+  const fmtDays = d => (d==null || !isFinite(d)) ? '-' : Number(d).toFixed(1);
+
+  const tbody = document.querySelector('#tbl tbody');
+
+  ROWS.forEach(r => {
+    const tr = document.createElement('tr');
+
+    const cells = [
+      r.branch ?? '-',
+      r.shipping_line ?? '-',
+      r.pol ?? '-',
+      r.pod ?? '-',
+      /* Delay Risk badge */ null,
+      /* Probability bar  */ null,
+      fmtDays(n(r.estimated_delay_days)),
+      (r.order_year ?? '-'),
+      (r.order_month ?? '-')
+    ];
+
+    // 0..3 kolom teks
+    for (let i=0; i<4; i++){
+      const td = document.createElement('td');
+      td.textContent = cells[i];
+      tr.appendChild(td);
+    }
+
+    // kolom Delay Risk (badge)
+    {
+      const td = document.createElement('td');
+      const high = isHigh(r);
+      const span = document.createElement('span');
+      span.className = 'badge ' + (high ? 'badge-high' : 'badge-low');
+      span.textContent = high ? 'High' : 'Low';
+      td.appendChild(span);
+      tr.appendChild(td);
+    }
+
+    // kolom Probability (%) + mini bar
+    {
+      const td = document.createElement('td');
+      const p = n(r.delay_proba);
+      const wrap = document.createElement('div');
+      wrap.className = 'prob-wrap';
+
+      const bar = document.createElement('div');
+      bar.className = 'prob-bar';
+
+      const fill = document.createElement('div');
+      fill.className = 'prob-fill';
+      const pct = (p==null || !isFinite(p)) ? 0 : Math.max(0, Math.min(1, p)) * 100;
+      fill.style.width = pct.toFixed(0) + '%';
+      fill.style.background = (p!=null && isFinite(p) && p >= THR) ? '#ffd166' : '#b7e4c7'; // kuning vs hijau muda
+
+      const text = document.createElement('div');
+      text.className = 'prob-text';
+      text.textContent = (p==null || !isFinite(p)) ? '-' : (pct.toFixed(1) + '%');
+
+      wrap.appendChild(bar);
+      wrap.appendChild(fill);
+      wrap.appendChild(text);
+      td.appendChild(wrap);
+      tr.appendChild(td);
+    }
+
+    // Est. Days
+    {
+      const td = document.createElement('td');
+      td.textContent = cells[6];
+      tr.appendChild(td);
+    }
+
+    // Year, Month
+    for (let i=7; i<cells.length; i++){
+      const td = document.createElement('td');
+      td.textContent = cells[i];
+      tr.appendChild(td);
+    }
+
+    tbody.appendChild(tr);
+  });
+</script>
+{% endblock %}

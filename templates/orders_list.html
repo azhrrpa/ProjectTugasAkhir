@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-3">
+
+  {% set is_admin = current_user.is_authenticated and current_user.role == 'admin' %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">{{ title or "Orders" }}</h4>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('orders_new') }}">+ New Order</a>
+  </div>
+
+  {% if not is_admin %}
+  <div class="alert alert-info py-2">Menampilkan order milik Anda saja.</div>
+  {% endif %}
+
+  <!-- Filter bar -->
+  <form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-md-6">
+      <label class="form-label mb-1">Search</label>
+      <input name="q" class="form-control form-control-sm" value="{{ q or '' }}"
+             placeholder="Branch / Shipping Line / Sales / Origin / POL / POD">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label mb-1">Sort</label>
+      <select name="sort" class="form-select form-select-sm">
+        {% set s = (sort or 'created_desc') %}
+        <option value="created_desc" {{ 'selected' if s=='created_desc' else '' }}>Newest</option>
+        <option value="created_asc"  {{ 'selected' if s=='created_asc'  else '' }}>Oldest</option>
+        <option value="date_desc"    {{ 'selected' if s=='date_desc'    else '' }}>Order Date ⭧</option>
+        <option value="date_asc"     {{ 'selected' if s=='date_asc'     else '' }}>Order Date ⭨</option>
+        <option value="risk_desc"    {{ 'selected' if s=='risk_desc'    else '' }}>Risk ⭧</option>
+        <option value="risk_asc"     {{ 'selected' if s=='risk_asc'     else '' }}>Risk ⭨</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <button class="btn btn-sm btn-outline-primary w-100">Apply</button>
+    </div>
+  </form>
+
+  <div class="table-responsive">
+  <table class="table table-sm table-striped align-middle">
+    <thead class="table-light">
+  <tr>
+    <th>ID</th>
+    <th>Created</th>
+    <th>Branch</th>
+    <th>Shipping Line</th>
+    <th>Order Date</th>
+    <th>Plan Date</th>
+    <th>Lead(d)</th>
+    <th>Delay Risk</th>
+    <th>Proba</th>
+    <th>Est. Days</th>
+    <th class="text-end">Actions</th>
+  </tr>
+</thead>
+<tbody>
+  {% if rows and rows|length %}
+    {% for r in rows %}
+    {% set is_owner = current_user.is_authenticated and r.user_id == current_user.id %}
+    <tr>
+      <td>{{ r.id }}</td>
+      <td>
+        {% if r.created_at %}
+          {{ r.created_at.strftime('%Y-%m-%d %H:%M') }}
+        {% else %}-{% endif %}
+      </td>
+      <td>{{ r.branch or '-' }}</td>
+      <td>{{ r.shipping_line or '-' }}</td>
+      <td>{{ r.order_date or '-' }}</td>
+      <td>{{ r.plan_date or '-' }}</td>
+      <td>{{ r.lead_time_days if r.lead_time_days is not none else '-' }}</td>
+
+      <!-- Delay Risk -->
+      <td>
+        {% if r.is_delayed_pred is none %}
+          <span class="badge bg-secondary">N/A</span>
+        {% elif r.is_delayed_pred %}
+          <span class="badge bg-danger">High</span>
+        {% else %}
+          <span class="badge bg-success">Low</span>
+        {% endif %}
+      </td>
+
+      <!-- Probabilitas -->
+      <td>{{ '%.2f'|format(r.delay_proba) if r.delay_proba is not none else '-' }}</td>
+
+    
+
+      <td class="text-end">
+        <a class="btn btn-sm btn-outline-success"
+           href="{{ url_for('order_insight', oid=r.id) }}">Insight</a>
+
+        {% if is_admin or is_owner %}
+        <form class="d-inline" method="post"
+              action="{{ url_for('orders_predict', oid=r.id) }}">
+          <button class="btn btn-sm btn-outline-primary">Predict</button>
+        </form>
+        {% endif %}
+
+        {% if (not is_admin) and is_owner %}
+        <a class="btn btn-sm btn-outline-secondary"
+           href="{{ url_for('orders_edit', oid=r.id) }}">Edit</a>
+        {% endif %}
+
+        {% if is_admin or is_owner %}
+        <form class="d-inline" method="post"
+              action="{{ url_for('orders_delete', oid=r.id) }}"
+              onsubmit="return confirm('Delete this order?')">
+          <button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  {% else %}
+    <tr><td colspan="11" class="text-center text-muted py-4">No data.</td></tr>
+  {% endif %}
+</tbody>
+
+
+  {% if pagination %}
+  <nav class="d-flex justify-content-between align-items-center">
+    <div class="small text-muted">
+      Page {{ pagination.page }} of {{ pagination.pages }}
+    </div>
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+        <a class="page-link"
+           href="{{ url_for('orders_list', q=q, sort=sort, page=pagination.prev_num) }}">Prev</a>
+      </li>
+      <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+        <a class="page-link"
+           href="{{ url_for('orders_list', q=q, sort=sort, page=pagination.next_num) }}">Next</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+
+</div>
+{% endblock %}

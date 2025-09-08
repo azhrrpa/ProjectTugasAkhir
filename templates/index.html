@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+  <!-- KIRI: FORM UPLOAD -->
+  <div class="col-lg-7">
+    <div class="card p-4">
+      <h4 class="mb-3">Upload Data untuk Prediksi</h4>
+      <form method="post" enctype="multipart/form-data">
+        <div class="mb-3">
+          <label class="form-label">File CSV / XLSX</label>
+          <input class="form-control" type="file" name="file" accept=".csv,.xlsx,.xls" required>
+          <div class="form-text">
+            Maks 25 MB. Disarankan sertakan kolom tanggal (order_date/plan_date) & kolom-kolom fitur utama (branch, shipping_line, pol, pod, container_type, payment_method, order_category=<b>EXPORT</b>).
+          </div>
+        </div>
+
+        <!-- Opsi Prediksi -->
+        <div class="row">
+          <div class="col-md-6">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="do_delay" id="do_delay" checked>
+              <label class="form-check-label" for="do_delay">Prediksi Delay</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Opsional pembersihan & keluaran -->
+        <div class="row mt-3">
+          <div class="col-md-6">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="drop_nulls_features" id="drop_nulls_features" checked>
+              <label class="form-check-label" for="drop_nulls_features">
+                Hapus baris yang NULL pada fitur model
+              </label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="drop_nulls_all" id="drop_nulls_all">
+              <label class="form-check-label" for="drop_nulls_all">
+                (Opsional) Hapus baris yang punya NULL di kolom manapun
+              </label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="keep_only_features" id="keep_only_features">
+              <label class="form-check-label" for="keep_only_features">
+                Simpan hanya kolom fitur + prediksi pada file hasil
+              </label>
+            </div>
+          </div>
+
+        <button class="btn btn-primary mt-3" type="submit">
+          Jalankan Prediksi
+        </button>
+      </form>
+    </div>
+  </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

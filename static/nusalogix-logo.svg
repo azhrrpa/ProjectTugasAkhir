@@ -1,0 +1,13 @@
+<svg width="180" height="40" viewBox="0 0 180 40" xmlns="http://www.w3.org/2000/svg">
+  <!-- mark -->
+  <g transform="translate(4,4)">
+    <rect rx="8" ry="8" width="32" height="32" fill="#135DFF"></rect>
+    <!-- “N” dengan node supply chain -->
+    <path d="M8 24 L8 12 L12 12 L20 22 L20 12 L24 12 L24 24 L20 24 L12 14 L12 24 Z" fill="#FFFFFF"></path>
+    <circle cx="8" cy="12" r="2" fill="#00B894"></circle>
+    <circle cx="24" cy="24" r="2" fill="#00B894"></circle>
+  </g>
+  <!-- wordmark -->
+  <text x="44" y="26" font-family="Inter,Segoe UI,system-ui,-apple-system,sans-serif" font-size="20" font-weight="700" fill="#0F172A">Nusa</text>
+  <text x="88" y="26" font-family="Inter,Segoe UI,system-ui,-apple-system,sans-serif" font-size="20" font-weight="700" fill="#135DFF">Logix</text>
+</svg>

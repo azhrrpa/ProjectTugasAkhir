@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">{{ title or ("Run #" ~ r.id) }}</h4>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('runs_list') }}">← Back</a>
+  </div>
+
+  <table class="table table-sm w-auto">
+    <tbody>
+      <tr><th>ID</th><td>{{ r.id }}</td></tr>
+      <tr><th>Tanggal</th><td>{{ r.created_at.strftime('%Y-%m-%d %H:%M') if r.created_at else '-' }}</td></tr>
+      <tr><th>File</th><td>{{ r.source_filename or '-' }}</td></tr>
+      <tr><th>Total Rows</th><td>{{ r.n_rows or 0 }}</td></tr>
+      <tr>
+        <th>Pred. Telat</th>
+        <td>{{ r.delayed_n or 0 }} ({{ '%.1f'|format(r.delayed_pct) if r.delayed_pct is not none else '-' }}%)</td>
+      </tr>
+      <tr><th>Threshold</th><td>{{ '%.2f'|format(r.threshold_used) if r.threshold_used is not none else '-' }}</td></tr>
+    </tbody>
+  </table>
+
+  <div class="mb-3">
+    {% set csv_token = r.csv_path and r.csv_path.rsplit('predictions_',1)[-1].rsplit('.csv',1)[0] %}
+    {% set pdf_token = r.pdf_path and r.pdf_path.rsplit('report_',1)[-1].rsplit('.pdf',1)[0] %}
+
+    {% if csv_token %}
+      <a class="btn btn-sm btn-primary" href="{{ url_for('download_csv', token=csv_token) }}">Download CSV</a>
+      <a class="btn btn-sm btn-success" href="{{ url_for('dashboard', token=csv_token) }}">Open Dashboard</a>
+    {% endif %}
+    {% if pdf_token %}
+      <a class="btn btn-sm btn-secondary" href="{{ url_for('download_pdf', token=pdf_token) }}">Download PDF</a>
+    {% endif %}
+  </div>
+
+  <form method="post" action="{{ url_for('runs_note', run_id=r.id) }}">
+    <div class="mb-2">
+      <label class="form-label">Catatan</label>
+      <textarea class="form-control" name="notes" rows="3">{{ r.notes or '' }}</textarea>
+    </div>
+    <button class="btn btn-sm btn-outline-primary">Simpan</button>
+  </form>
+</div>
+{% endblock %}

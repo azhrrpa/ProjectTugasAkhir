@@ -1,0 +1,33 @@
+{
+  "created_at_utc": "2025-08-29T15:31:19Z",
+  "model": "RandomForestRegressor",
+  "metrics_test": {
+    "rmse": 16.133905997608235,
+    "mae": 7.005809675289969,
+    "r2": 0.47034031914159935,
+    "smape": 0.7711790911854595
+  },
+  "n_test": 5709,
+  "num_cols": [
+    "total_revenue",
+    "lead_time_days",
+    "order_year",
+    "order_month",
+    "order_dayofweek"
+  ],
+  "cat_cols": [
+    "order_category",
+    "shipper",
+    "payment_method",
+    "shipping_line",
+    "container_type",
+    "sales_code",
+    "sales_name",
+    "origin",
+    "pol",
+    "pod",
+    "port_of_loading",
+    "port_of_destination",
+    "branch"
+  ]
+}
